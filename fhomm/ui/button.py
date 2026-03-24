@@ -117,16 +117,10 @@ class Button(DynamicIcon):
 
 class AnimatedIcon(DynamicIcon):
 
+    TICKS_PER_FRAME = 150
+
     def __init__(self, imgs, **kwargs):
         def select_img(state):
-            return imgs[(state.ticks // 150) % len(imgs)]
+            return imgs[(state.ticks // AnimatedIcon.TICKS_PER_FRAME) % len(imgs)]
 
-        w = max(i.size.w for i in imgs)
-        h = max(i.size.h for i in imgs)
-        super().__init__(Size(w, h), select_img, counts_ticks=True, **kwargs)
-
-    # def on_render(self, ctx, state):
-    #     img = self.img_fn(state)
-
-    #     if img is not None:
-    #         img.render(ctx, Pos(50, 100)) # TEMP
+        super().__init__(imgs[0].size, select_img, counts_ticks=True, **kwargs)

@@ -2,8 +2,8 @@ import pygame
 
 import fhomm.ui
 from fhomm.game.monsters import MONSTERS, WIP_ICN_MONSTERS
-from fhomm.render import Pos
-from fhomm.ui.button import AnimatedIcon
+from fhomm.render import Pos, Size
+from fhomm.ui.button import DynamicIcon, AnimatedIcon
 
 
 class State(fhomm.ui.state_tuple(['monster_id'], submodule='view_army')):
@@ -20,6 +20,22 @@ class State(fhomm.ui.state_tuple(['monster_id'], submodule='view_army')):
         return s._replace(monster_id=((s.monster_id - 1) % len(MONSTERS)))
 
 
+class WalkingMonsterIcon(DynamicIcon):
+
+    FRAMES = 6
+
+    def __init__(self, imgs, **kwargs):
+        def select_img(state, ext_state):
+            return imgs[
+                ext_state.monster_id * WalkingMonsterIcon.FRAMES +
+                (state.ticks // AnimatedIcon.TICKS_PER_FRAME) % WalkingMonsterIcon.FRAMES
+            ]
+
+        w = max(i.size.w for i in imgs)
+        h = max(i.size.h for i in imgs)
+        super().__init__(Size(w, h), select_img, counts_ticks=True, **kwargs)
+    
+
 class ViewArmyWindow(fhomm.ui.Window):
 
     CMD_NEXT_MONSTER = fhomm.command.cmd_update(State.next_monster)
@@ -34,16 +50,20 @@ class ViewArmyWindow(fhomm.ui.Window):
         ]
         min_off_x = min(img.offset.x for img in all_monster_imgs)
         min_off_y = min(img.offset.y for img in all_monster_imgs)
+        off = Pos(-min_off_x, -min_off_y)
+        print(f"off: {off}")
+
         imgs = [
-            img.moved_by(fhomm.render.Pos(-min_off_x, -min_off_y))
+            img.moved_by(off)
             for img in all_monster_imgs
         ]
 
         children = [
             fhomm.ui.Window.Slot(
-                fhomm.ui.button.AnimatedIcon(imgs),
-                Pos(46, 46),
+                WalkingMonsterIcon(imgs),
+                Pos(0, 0),
                 'ani_monster_walk',
+                '_self',
             ),
         ]
 
@@ -65,3 +85,13 @@ class ViewArmyWindow(fhomm.ui.Window):
     def on_key_up(self, key):
         if key == pygame.K_ESCAPE:
             return fhomm.command.CMD_CLOSE
+
+    def on_key_down(self, key):
+        if key == pygame.K_RIGHT:
+            return self.CMD_NEXT_MONSTER
+
+        elif key == pygame.K_LEFT:
+            return self.CMD_PREV_MONSTER
+
+    def on_key_hold(self, key):
+        return self.on_key_down(key)
